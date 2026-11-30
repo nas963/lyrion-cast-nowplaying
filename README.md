@@ -5,6 +5,14 @@ on Chromecast / Google Cast TVs and boxes on your network. No control buttons, j
 
 Pure Perl, no helper programs: works with LMS 8.0+ on any platform.
 
+![TV screen: cover, track details, VU needles, waveform and DR](docs/tv-needles.jpg)
+
+| Audio CD (AudioCD plugin) | LED bars |
+|---|---|
+| ![CD-player display with track list and waveform](docs/tv-cd.jpg) | ![VU meter as LED bars](docs/tv-bars.jpg) |
+
+*The receiver page at 1920×1080. Waveform and DR come from the [Waveform](https://github.com/nas963/lyrion-waveform) plugin, the meters from [VU Meter](https://github.com/nas963/lyrion-vumeter); both are optional. Album: Nine Inch Nails – Ghosts I–IV ([CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/us/)).*
+
 ## Install
 
 1. In LMS open **Settings > Plugins**.
