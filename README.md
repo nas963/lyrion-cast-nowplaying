@@ -3,6 +3,8 @@
 Shows the now-playing screen of a Lyrion Music Server player (cover, title, artist, album, progress)
 on Chromecast / Google Cast TVs and boxes on your network. No control buttons, just the screen.
 
+**Discussion and support:** [Lyrion forum thread](https://forums.lyrion.org/forum/user-forums/3rd-party-software/1844528-announce-cast-now-playing-a-now-playing-screen-on-chromecast-google-tv) · Bug reports: [GitHub issues](https://github.com/nas963/lyrion-cast-nowplaying/issues)
+
 Pure Perl, no helper programs: works with LMS 8.0+ on any platform.
 
 ![TV screen: cover, track details, VU needles, waveform and DR](docs/tv-needles.jpg)
