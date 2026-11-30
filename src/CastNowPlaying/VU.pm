@@ -133,7 +133,7 @@ sub _poll {
 		sub {
 			$r->{busy} = 0;
 			$r->{down_until} = time + BACKOFF;
-			main::INFOLOG && $log->is_info && $log->info("VU servis ne odgovara: $_[1]");
+			main::INFOLOG && $log->is_info && $log->info("VU service not responding: $_[1]");
 			_schedule($r, 1);
 		},
 		{ timeout => 2 },

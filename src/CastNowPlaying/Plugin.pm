@@ -262,7 +262,7 @@ sub _onWave {
 	for my $client (grep { defined } map { Slim::Player::Client::getClient($_) } _followed_players()) {
 		my $song = eval { Slim::Player::Playlist::song($client, Slim::Player::Source::playingSongIndex($client)) };
 		next unless $song && eval { $song->url } && $song->url eq $url;
-		main::INFOLOG && $log->is_info && $log->info('talas spreman: ' . $client->name);
+		main::INFOLOG && $log->is_info && $log->info('waveform ready: ' . $client->name);
 		Slim::Utils::Timers::killTimers($client, \&_update);
 		Slim::Utils::Timers::setTimer($client, Time::HiRes::time() + DEBOUNCE, \&_update);
 	}
