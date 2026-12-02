@@ -1,12 +1,12 @@
 package Plugins::CastNowPlaying::VU;
 
-# VU metar na TV-u (plugin VUMeter, lyrion-vumeter). Nivoe daje servis vumeterd na ovom serveru, samo za
-# plejere koji tu rade (squeezelite sa -v). Dok plejer svira i ekran ga prikazuje, plugin svakih POLL s
-# uzima nove nivoe (GET /levels?player=..&since=..) i salje ih receiver-u kao poruku { type: 'vu', f: [...] }.
-# Receiver ih crta istim kodom kao Material (receiver/vu-draw.js). Izgled (kazaljke/trake), referentni
-# nivo i kasnjenje bira korisnik u podesavanjima plugina VUMeter (tv, ref, tvDelay).
+# VU meter on the TV (VUMeter plugin, lyrion-vumeter). Levels come from the vumeterd service on this server, only for
+# players running here (squeezelite with -v). While the player plays and the screen shows it, every POLL s the plugin
+# takes new levels (GET /levels?player=..&since=..) and sends them to the receiver as a message { type: 'vu', f: [...] }.
+# The receiver draws them with the same code as Material (receiver/vu-draw.js). The look (needles/bars), reference
+# level and delay are chosen by the user in the VUMeter plugin settings (tv, ref, tvDelay).
 #
-# TV ne moze sam da se poveze sa servisom: receiver je https stranica, a servis je http u lokalnoj mrezi.
+# The TV cannot connect to the service on its own: the receiver is an https page, and the service is http on the local network.
 
 use strict;
 use warnings;
@@ -19,26 +19,26 @@ use Slim::Networking::SimpleAsyncHTTP;
 use Slim::Utils::Log;
 use Slim::Utils::Timers;
 
-use constant POLL          => 0.05;  # s izmedju dva zahteva
-use constant PLAYERS_EVERY => 30;    # s, osvezavanje spiska plejera koje servis vidi
-use constant BACKOFF       => 30;    # s posle greske
+use constant POLL          => 0.05;  # s between two requests
+use constant PLAYERS_EVERY => 30;    # s, refresh of the list of players the service sees
+use constant BACKOFF       => 30;    # s after an error
 
 my $log = logger('plugin.castnowplaying');
 my $JSON = JSON::PP->new;
 
-my %LOCAL;          # mac (malim slovima) => 1: servis vidi plejer
+my %LOCAL;          # mac (lower case) => 1: the service sees the player
 my $LOCAL_AT = 0;
 my $LOCAL_BUSY = 0;
 my %RUN;            # mac => { since, busy, devices => sub, down_until }
 
-# config() -> podesavanja plugina VUMeter ako je VU za TV ukljucen, inace undef
+# config() -> VUMeter plugin settings if VU for the TV is on, otherwise undef
 sub config {
 	return undef unless Plugins::VUMeter::Plugin->can('config');
 	my $c = eval { Plugins::VUMeter::Plugin::config() } or return undef;
 	return ($c->{tv} // 'off') eq 'off' ? undef : $c;
 }
 
-# info($mac) -> { style, ref, delay } za poruku receiver-u, ili undef (plejer nije lokalni, VU iskljucen)
+# info($mac) -> { style, ref, delay } for the message to the receiver, or undef (player not local, VU off)
 sub info {
 	my ($mac) = @_;
 	my $c = config() or return undef;
@@ -67,7 +67,7 @@ sub _refresh_players {
 	)->get("http://127.0.0.1:$c->{port}/players");
 }
 
-# start($client, $devices): $devices->() vraca ekrane koji prate plejer; nivoi idu onima koji ga prikazuju
+# start($client, $devices): $devices->() returns the screens that follow the player; levels go to those that show it
 sub start {
 	my ($client, $devices) = @_;
 	my $mac = $client->id;
@@ -90,7 +90,7 @@ sub _tick {
 	_poll($r->{mac}) if ($RUN{ $r->{mac} } // 0) == $r;
 }
 
-# sledeci zahtev; $r koji je u medjuvremenu zaustavljen (stop, novi start) se ne nastavlja
+# next request; an $r that was stopped in the meantime (stop, new start) does not continue
 sub _schedule {
 	my ($r, $delay) = @_;
 	return unless ($RUN{ $r->{mac} } // 0) == $r;
@@ -121,7 +121,7 @@ sub _poll {
 			$r->{since} = $d->{seq} if defined $d->{seq};
 			if (@f) {
 				my $msg = { type => 'vu', fps => ($d->{fps} // 30) + 0, f => [ map { _frame($_) } @f ] };
-				# osciloskop / spektar: dodatni podaci uz svaki frame (x), osciloskop proredjen na SCOPE_PTS tacaka
+				# oscilloscope / spectrum: extra data with each frame (x), oscilloscope thinned to SCOPE_PTS points
 				if (grep { $_->{sp} || $_->{sc} } @f) {
 					$msg->{x} = [ map { $_->{sp} ? { sp => $_->{sp} } : $_->{sc} ? { sc => _thin($_->{sc}) } : {} } @f ];
 					$msg->{rate} = ($f[-1]{rate} // 0) + 0;
@@ -147,7 +147,7 @@ sub _mode {
 	return $style eq 'scope' || $style eq 'spectrum' ? "&mode=$style" : '';
 }
 
-# [[L...], [R...]] -> SCOPE_PTS tacaka po kanalu (manje podataka preko Cast-a)
+# [[L...], [R...]] -> SCOPE_PTS points per channel (less data over Cast)
 sub _thin {
 	my ($sc) = @_;
 	return [ map {
@@ -157,8 +157,8 @@ sub _thin {
 	} @$sc[0, 1] ];
 }
 
-# frame servisa -> [peakL, peakR, rmsL, rmsR, t] u hiljaditim delovima pune skale (0 kad plejer ne svira);
-# t = vreme servisa (ms) kad su nivoi uzeti, receiver po njemu drzi stalno rastojanje do muzike
+# service frame -> [peakL, peakR, rmsL, rmsR, t] in thousandths of full scale (0 when the player is not playing);
+# t = service time (ms) when the levels were taken, the receiver uses it to keep a constant distance to the music
 sub _frame {
 	my ($f) = @_;
 	my $t = ($f->{t} // 0) + 0;

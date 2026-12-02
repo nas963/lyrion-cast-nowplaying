@@ -28,12 +28,12 @@
   #track { flex: 1; height: .6vh; border-radius: .3vh; background: rgba(255,255,255,.18); overflow: hidden; }
   #fill { height: 100%; width: 0; background: var(--accent); }
   #bar.noprog #track, #bar.noprog #dur { visibility: hidden; }
-  /* lokalni fajl sa talasnim oblikom (Waveform plugin): talas umesto trake, odsvirani deo u boji */
+  /* local file with a waveform (Waveform plugin): waveform instead of the bar, played part in color */
   #fwave { display: none; flex: 1; min-width: 0; height: 5.5vh; }
   body.fwave #track { display: none; }
   body.fwave #fwave { display: block; }
   body.fwave #bar.noprog #fwave { visibility: hidden; }
-  /* VU metar (plugin VUMeter): izmedju podataka o pesmi i trake / CD displeja */
+  /* VU meter (VUMeter plugin): between the track info and the bar / CD display */
   #vu { display: none; flex: none; width: 100%; margin-bottom: 2.6vh; }
   body.vu #vu { display: block; }
   body.vu.vu-needles #vu { height: 21vh; }
@@ -42,7 +42,7 @@
   #paused { position: absolute; top: 4vh; right: 4vw; font-size: 2vh; letter-spacing: .3em; color: var(--fg3);
     opacity: 0; transition: opacity .4s; }
   body.hasvol #paused { top: 9vh; }
-  /* jacina zvuka (kao u Material-u): ikona, traka, procenat; pri promeni se nakratko istakne */
+  /* volume (as in Material): icon, bar, percentage; briefly highlighted on change */
   #vol { position: absolute; top: 3.4vh; right: 4vw; display: none; align-items: center; gap: 1.2vh;
     font-size: 2.2vh; color: var(--fg2); font-variant-numeric: tabular-nums; opacity: .6;
     transition: opacity .5s, transform .3s; transform-origin: right center; }
@@ -89,7 +89,7 @@
   #ccal .past { opacity: .25; }
   #ccal .now { border-color: currentColor; font-weight: 700; }
   #cdisc { white-space: nowrap; margin-left: 1.6vh; }
-  /* talasni oblik pesme ispod displeja (kad ga AudioCD posalje); displej ostaje isti */
+  /* track waveform below the display (when AudioCD sends it); the display stays the same */
   #cwave { display: none; }
   body.cd.wave #cwave { display: block; flex: none; width: 100%; height: 9vh; margin-top: 1.8vh; padding: 1.4vh 2.2vh;
     background: #070d10; border: .25vh solid #26343a; border-radius: 1.4vh; box-shadow: 0 1.5vh 5vh rgba(0,0,0,.6); }
@@ -129,8 +129,8 @@
 <script>
 'use strict';
 const NS = 'urn:x-cast:lms.nowplaying';
-// verzija receiver-a; plugin salje svoju (rv): kad se razlikuju, stranica se ucita ponovo (Chromecast inace
-// drzi staru stranicu dok se ekran ne pokrene iznova)
+// receiver version; the plugin sends its own (rv): when they differ, the page reloads (otherwise Chromecast
+// keeps the old page until the screen is started again)
 const RV = '0.7.4';
 let sender = null;
 const $ = id => document.getElementById(id);
@@ -202,8 +202,8 @@ function calendar() {
   }
 }
 
-// Tanke uspravne crte simetricno oko sredine (kao kod Roon-a), visina po RMS-u; odsvirani deo svetli.
-// col: [odsvirano, ostatak dok svira, ostatak u pauzi(, odsvirano u pauzi)]
+// Thin vertical lines symmetric around the middle (as in Roon), height by RMS; the played part is lit.
+// col: [played, rest while playing, rest while paused(, played while paused)]
 function drawWave(c, w, key, pos, col) {
   if (!w) return;
   const W = c.clientWidth, H = c.clientHeight;
@@ -243,7 +243,7 @@ function tickCd(pos) {
   if (changed('cdisc', t)) $('cdisc').textContent = t;
 }
 
-// ---- VU metar: nivoi stizu u paketima (~3 frejma na 100 ms); rasporedjuju se u vremenu da bi kretanje bilo glatko
+// ---- VU meter: levels arrive in batches (~3 frames per 100 ms); they are spread out in time so the motion is smooth
 let vu = null, vuStyle = '';
 function setVu(cfg) {
   const on = !!(cfg && cfg.style && cfg.style !== 'off' && window.VUDraw);
@@ -255,19 +255,19 @@ function setVu(cfg) {
   if (!vu) vu = VUDraw.create($('vu'), o); else vu.set(o);
   vuStyle = cfg.style;
 }
-// nivoi stizu u paketima; svaki frame nosi vreme servisa (a[4]), pa ga vu-draw prikazuje sa stalnim kasnjenjem
+// levels arrive in batches; each frame carries the service time (a[4]), so vu-draw shows it with a constant delay
 function onVu(m) {
   if (!vu || !Array.isArray(m.f)) return;
   const x = Array.isArray(m.x) ? m.x : [];
   m.f.forEach((a, i) => vu.push(Object.assign({ p: [a[0] / 1000, a[1] / 1000], r: [a[2] / 1000, a[3] / 1000], on: 1,
     t: +a[4] || 0, rate: +m.rate || 0 }, x[i] || {})));
 }
-// merenje kasnjenja: receiver ga svakih 10 s javlja pluginu (castnowplaying vustat)
+// delay measurement: every 10 s the receiver reports it to the plugin (castnowplaying vustat)
 setInterval(() => {
   if (!vu || !sender || !window.castCtx) return;
   try { window.castCtx.sendCustomMessage(NS, sender, { type: 'vu-stat', rv: RV, ...vu.stats() }); } catch (e) {}
 }, 10000);
-// ---- jacina zvuka: stize uz svaku poruku; kad se promeni (daljinski, Material), nakratko se istakne
+// ---- volume: arrives with every message; when it changes (remote, Material), it is briefly highlighted
 let volLast = null, volHot = 0;
 function setVol(v) {
   const on = !!(v && v.level !== undefined);

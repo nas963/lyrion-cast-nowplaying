@@ -308,7 +308,7 @@ sub _on_message {
 		if ($self->{transport} && $m->{src} eq $self->{transport}) { $self->{transport} = undef }
 		return;
 	}
-	# receiver javlja kasnjenje VU nivoa (lag, base, max u ms; castnowplaying vustat)
+	# the receiver reports the VU level delay (lag, base, max in ms; castnowplaying vustat)
 	if ($m->{ns} eq Plugins::CastNowPlaying::Proto::NS_NP) {
 		$self->{vustat} = { %$d, at => time } if $type eq 'vu-stat';
 		return;
@@ -380,8 +380,8 @@ sub _on_status {
 	}
 }
 
-# nivoi VU metra (Plugins::CastNowPlaying::VU), samo ekranu koji vec prikazuje plejer; ako se slanje
-# zaglavilo (spora mreza), novi nivoi se preskacu umesto da se gomilaju
+# VU meter levels (Plugins::CastNowPlaying::VU), only to a screen that already shows the player; if sending
+# got stuck (slow network), new levels are skipped instead of piling up
 sub send_vu {
 	my ($self, $msg) = @_;
 	return unless $self->{state} eq 'up' && $self->{transport};

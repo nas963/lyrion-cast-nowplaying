@@ -29,22 +29,22 @@ sub info {
 	return { track => $n, tracks => \@tracks };
 }
 
-# wave($audiocd_wave_result) -> [ rms 0..1000, ... ] (talasni oblik pesme) ili undef dok ga nema
+# wave($audiocd_wave_result) -> [ rms 0..1000, ... ] (track waveform) or undef while there is none
 sub wave {
 	my $r = shift;
 	return undef unless ref $r eq 'HASH' && ref $r->{rms} eq 'ARRAY' && @{ $r->{rms} } && @{ $r->{rms} } <= 2000;
 	return [ map { my $v = int($_ // 0); $v < 0 ? 0 : $v > 1000 ? 1000 : $v } @{ $r->{rms} } ];
 }
 
-# dr($rezultat waveform get) -> "DR12" (dinamicki opseg pesme, Waveform 0.6+) ili undef
+# dr($waveform_get_result) -> "DR12" (dynamic range of the track, Waveform 0.6+) or undef
 sub dr {
 	my $r = shift;
 	return undef unless ref $r eq 'HASH' && defined $r->{dr} && $r->{dr} =~ /\A\d+(?:\.\d+)?\z/ && $r->{dr} < 100;
 	return 'DR' . int($r->{dr} + 0.5);
 }
 
-# volume($mixer_volume, $fixed) -> { level 0..100, muted, fixed } (jacina kao u Material-u) ili undef.
-# LMS javlja utisanu jacinu kao negativnu vrednost (-30 = utisano, bilo je 30).
+# volume($mixer_volume, $fixed) -> { level 0..100, muted, fixed } (volume as in Material) or undef.
+# LMS reports a muted volume as a negative value (-30 = muted, it was 30).
 sub volume {
 	my ($v, $fixed) = @_;
 	return undef unless defined $v && $v =~ /\A-?\d+(?:\.\d+)?\z/;

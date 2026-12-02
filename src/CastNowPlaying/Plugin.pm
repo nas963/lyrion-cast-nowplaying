@@ -59,12 +59,12 @@ sub initPlugin {
 
 	Slim::Control::Request::subscribe(\&_onEvent,
 		[[ 'playlist', 'play', 'pause', 'stop', 'mode', 'time', 'power', 'client', 'mixer' ]]);
-	# Waveform plugin javi kad je talas pesme upisan: ekrani koji je sviraju ga dobijaju odmah
+	# the Waveform plugin reports when a track's waveform is written: screens playing that track get it right away
 	Slim::Control::Request::subscribe(\&_onWave, [ ['waveform'], ['ready'] ]);
 
 	# castnowplaying toggle: turns the Cast screens that follow this player on or off
 	Slim::Control::Request::addDispatch([ 'castnowplaying', 'toggle' ], [ 1, 0, 0, \&_cliToggle ]);
-	# castnowplaying vustat: kasnjenje VU nivoa na svakom ekranu (kako ga receiver meri)
+	# castnowplaying vustat: VU level delay on each screen (as the receiver measures it)
 	Slim::Control::Request::addDispatch([ 'castnowplaying', 'vustat' ], [ 0, 1, 0, \&_cliVuStat ]);
 }
 
@@ -137,7 +137,7 @@ sub _cliVuStat {
 	$request->setStatusDone;
 }
 
-# verzija plugina (install.xml); receiver se ucitava ponovo kad je njegova drugacija
+# plugin version (install.xml); the receiver reloads when its own differs
 my $RV;
 sub version {
 	$RV //= eval { Slim::Utils::PluginManager->dataForPlugin(__PACKAGE__)->{version} } // '';
@@ -257,7 +257,7 @@ sub _onEvent {
 
 sub _onWave {
 	my $request = shift;
-	# url je parametar obavestenja (dispatch ['waveform', 'ready', '_url']), nije deo komande
+	# url is a notification parameter (dispatch ['waveform', 'ready', '_url']), not part of the command
 	my $url = $request->getParam('_url') // return;
 	for my $client (grep { defined } map { Slim::Player::Client::getClient($_) } _followed_players()) {
 		my $song = eval { Slim::Player::Playlist::song($client, Slim::Player::Source::playingSongIndex($client)) };
@@ -362,7 +362,7 @@ sub now_playing {
 		elapsed  => ($r->{time} // 0) + 0,
 		playing  => $mode eq 'play' ? JSON::PP::true() : JSON::PP::false(),
 	};
-	# razvojna kopija (0.0.0) ne trazi ponovno ucitavanje receiver-a
+	# the dev copy (0.0.0) does not ask the receiver to reload
 	my $rv = version();
 	$msg->{rv} = $rv if $rv && $rv ne '0.0.0';
 	# audio CD: the receiver shows its CD-player screen when this is present
@@ -372,7 +372,7 @@ sub now_playing {
 			$q && !$q->isStatusError ? $q->getResults : undef;
 		};
 		$msg->{cd} = Plugins::CastNowPlaying::CD::info($t->{url}, $st);
-		# talasni oblik pesme (AudioCD 1.6+), kad je izracunat; receiver ga crta ispod displeja
+		# track waveform (AudioCD 1.6+), once computed; the receiver draws it below the display
 		my ($discid, $n) = Plugins::CastNowPlaying::CD::parse_url($t->{url});
 		my $wave = eval {
 			my $q = Slim::Control::Request::executeRequest(undef, [ 'audiocd', 'wave', "discid:$discid", "track:$n" ]);
@@ -382,9 +382,9 @@ sub now_playing {
 		$msg->{cd}{waiting} = $r->{waitingToPlay} ? JSON::PP::true() : JSON::PP::false();
 		$msg->{cd}{mode} = $mode;
 	}
-	# lokalni fajl, ili strim kome je VUMeter snimio talas: talasni oblik iz Waveform plugina (ako je
-	# instaliran); receiver ga crta umesto trake. Dinamicki opseg pesme (Waveform 0.6+) ide na kraj reda
-	# sa formatom: "... flc • DR12"
+	# local file, or a stream whose waveform VUMeter recorded: waveform from the Waveform plugin (if it is
+	# installed); the receiver draws it instead of the bar. The track's dynamic range (Waveform 0.6+) goes at the end of the line
+	# with the format: "... flc • DR12"
 	elsif (length($t->{url} // '')) {
 		my $res = eval {
 			my $q = Slim::Control::Request::executeRequest(undef, [ 'waveform', 'get', "url:$t->{url}" ]);
@@ -396,13 +396,13 @@ sub now_playing {
 			$msg->{info} = join " \x{2022} ", grep { length } $info, $dr;
 		}
 	}
-	# jacina zvuka (kao u Material-u): 0-100, utisano kad je "mixer volume" negativan; fiksna jacina
-	# (digitalVolumeControl 0) se prikazuje kao takva, daljinski je ne menja
+	# volume (as in Material): 0-100, muted when "mixer volume" is negative; a fixed volume
+	# (digitalVolumeControl 0) is shown as such, the remote does not change it
 	if (defined(my $vol = $r->{'mixer volume'})) {
 		my $fixed = eval { !(preferences('server')->client($client)->get('digitalVolumeControl') // 1) };
 		$msg->{volume} = Plugins::CastNowPlaying::CD::volume($vol, $fixed);
 	}
-	# VU metar (plugin VUMeter): samo za plejer koji radi na ovom serveru
+	# VU meter (VUMeter plugin): only for a player running on this server
 	if (my $vu = Plugins::CastNowPlaying::VU::info($client->id)) {
 		$msg->{vu} = $vu;
 	}
