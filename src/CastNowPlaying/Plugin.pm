@@ -347,6 +347,9 @@ sub now_playing {
 	else {
 		$cover = "$base/music/current/cover_1280x1280.jpg?player=" . $client->id . '&t=' . int(time);
 	}
+	# AudioIn's spinning record or cassette is an animated SVG: redrawn every frame (and blurred again as the
+	# background) it is too heavy for a Cast device and makes the meters stutter, so the TV gets the still picture.
+	$cover =~ s{\.(vinyl|cassette)\.svg\z}{.$1-still.svg} if $cover =~ m{/plugins/AudioIn/art/};
 
 	my $mode = $r->{mode} // 'stop';
 	my $msg = {
@@ -358,7 +361,8 @@ sub now_playing {
 		trackNum => $t->{tracknum} || undef,
 		info     => $info,
 		cover    => $cover,
-		duration => ($r->{duration} // 0) + 0,
+		# AudioIn's live input has no real length; it reports one only while paused (so LMS keeps the stream)
+		duration => (($t->{url} // '') =~ /^audioin:/ || ($t->{artwork_url} // '') =~ m{/plugins/AudioIn/}) ? 0 : ($r->{duration} // 0) + 0,
 		elapsed  => ($r->{time} // 0) + 0,
 		playing  => $mode eq 'play' ? JSON::PP::true() : JSON::PP::false(),
 	};
